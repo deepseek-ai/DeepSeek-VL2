@@ -72,10 +72,12 @@ def configure_logger():
 
 
 def strip_stop_words(x, stop_words):
+    end = len(x)
     for w in stop_words:
-        if w in x:
-            return x[: x.index(w)].strip()
-    return x.strip()
+        index = x.find(w)
+        if index != -1:
+            end = min(end, index)
+    return x[:end].strip()
 
 
 def format_output(history, text, x):
