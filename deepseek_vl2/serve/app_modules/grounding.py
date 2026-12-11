@@ -6,13 +6,18 @@ import re
 
 def parse_grounding_boxes(response):
     """Return (label, box) pairs for valid normalized rectangles."""
-    refs = re.findall(r"<\|ref\|>(.*?)<\|/ref\|>", response, flags=re.DOTALL)
-    detections = re.findall(r"<\|det\|>(.*?)<\|/det\|>", response, flags=re.DOTALL)
-    if not refs or len(refs) != len(detections):
-        return []
-
+    # Match complete, adjacent label/detection groups, not independent lists.
+    # A single unpaired token must not shift or discard otherwise valid pairs.
+    # Prevent an unfinished group from consuming a subsequent complete group.
+    content = r"((?:(?!<\|/?(?:ref|det)\|>).)*)"
+    pair = re.compile(
+        r"<\|ref\|>" + content + r"<\|/ref\|>\s*"
+        r"<\|det\|>" + content + r"<\|/det\|>",
+        flags=re.DOTALL,
+    )
     boxes = []
-    for label, detection in zip(refs, detections):
+    for match in pair.finditer(response):
+        label, detection = match.groups()
         try:
             coordinates = json.loads(detection)
         except (ValueError, RecursionError):
@@ -31,3 +36,4 @@ def parse_grounding_boxes(response):
                 continue
             boxes.append((label, box))
     return boxes
+
