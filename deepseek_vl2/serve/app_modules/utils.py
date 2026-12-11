@@ -253,6 +253,16 @@ def pil_to_base64(
         # A very narrow image must retain at least one pixel on each axis.
         image = image.resize((max(1, int(width * scale)), max(1, int(height * scale))))
 
+    # JPEG has no alpha channel and cannot encode palette or alpha-bearing modes.
+    # Composite transparent samples onto white, leaving explicit PNG output untouched.
+    if format.upper() == "JPEG" and image.mode not in ("L", "RGB", "CMYK", "YCbCr"):
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            background = Image.new("RGBA", rgba.size, "white")
+            image = Image.alpha_composite(background, rgba).convert("RGB")
+        else:
+            image = image.convert("RGB")
+
     buffered = io.BytesIO()
     image.save(buffered, format=format, quality=quality)
     img_b64_str = base64.b64encode(buffered.getvalue()).decode()
