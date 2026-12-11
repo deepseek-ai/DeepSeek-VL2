@@ -248,21 +248,26 @@ def pil_to_base64(
 ) -> str:
 
     if resize:
-        max_hw, min_hw = max(image.size), min(image.size)
-        aspect_ratio = max_hw / min_hw
-        shortest_edge = int(min(max_size / aspect_ratio, min_size, min_hw))
-        longest_edge = int(shortest_edge * aspect_ratio)
-        W, H = image.size
-        if H > W:
-            H, W = longest_edge, shortest_edge
+        width, height = image.size
+        scale = min(1, max_size / max(width, height), min_size / min(width, height))
+        # A very narrow image must retain at least one pixel on each axis.
+        image = image.resize((max(1, int(width * scale)), max(1, int(height * scale))))
+
+    # JPEG has no alpha channel and cannot encode palette or alpha-bearing modes.
+    # Composite transparent samples onto white, leaving explicit PNG output untouched.
+    if format.upper() == "JPEG" and image.mode not in ("L", "RGB", "CMYK", "YCbCr"):
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            background = Image.new("RGBA", rgba.size, "white")
+            image = Image.alpha_composite(background, rgba).convert("RGB")
         else:
-            H, W = shortest_edge, longest_edge
-        image = image.resize((W, H))
+            image = image.convert("RGB")
 
     buffered = io.BytesIO()
     image.save(buffered, format=format, quality=quality)
     img_b64_str = base64.b64encode(buffered.getvalue()).decode()
-    img_str = f'<img src="data:image/png;base64,{img_b64_str}" alt="{alt}" />'
+    mime_type = Image.MIME.get(format.upper(), f"image/{format.lower()}")
+    img_str = f'<img src="data:{mime_type};base64,{img_b64_str}" alt="{alt}" />'
 
     return img_str
 
