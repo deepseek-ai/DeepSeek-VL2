@@ -17,7 +17,6 @@
 # IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 # CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-from threading import Thread
 from typing import List
 
 import torch
@@ -31,6 +30,7 @@ from transformers import (
 
 from deepseek_vl2.models import DeepseekVLV2Processor, DeepseekVLV2ForCausalLM
 from deepseek_vl2.models.conversation import Conversation
+from deepseek_vl2.serve.streaming import stream_generation
 
 
 def load_model(model_path, dtype=torch.bfloat16):
@@ -191,7 +191,4 @@ def generate(
     else:
         generation_config["do_sample"] = False
 
-    thread = Thread(target=vl_gpt.generate, kwargs=generation_config)
-    thread.start()
-
-    yield from streamer
+    yield from stream_generation(vl_gpt.generate, generation_config, streamer)
