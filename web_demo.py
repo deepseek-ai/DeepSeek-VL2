@@ -161,7 +161,8 @@ def generate_prompt_with_history(
         max_length (int): The maximum length of the prompt.
 
     Returns:
-        tuple: A tuple containing the generated prompt, image list, conversation, and conversation copy. If the prompt could not be generated within the max_length limit, returns None.
+        tuple: (model_conversation, display_conversation), or None if the
+            conversation cannot be prepared within the max_length limit.
     """
     global IMAGE_TOKEN
 
@@ -173,7 +174,12 @@ def generate_prompt_with_history(
     conversation = vl_chat_processor.new_chat_template()
 
     if history:
-        conversation.messages = history
+        # Keep the caller's history intact when adding or trimming turns.
+        conversation.messages = [[role, message] for role, message in history]
+
+    if len(conversation.messages) % 2 != 0:
+        gr.Error("The messages between user and assistant are not paired.")
+        return None
 
     if images is not None and len(images) > 0:
 
@@ -211,19 +217,15 @@ def generate_prompt_with_history(
             else current_prompt
         )
 
-        if torch.tensor(tokenizer.encode(current_prompt)).size(-1) <= max_length:
-            return conversation_copy
+        if len(tokenizer.encode(current_prompt)) <= max_length:
+            # Only the bounded conversation is sent to the model. Keep the
+            # complete copy for the UI and its subsequent history state.
+            return conversation, conversation_copy
 
-        if len(conversation.messages) % 2 != 0:
-            gr.Error("The messages between user and assistant are not paired.")
-            return
-
-        try:
-            for _ in range(2):  # pop out two messages in a row
-                conversation.messages.pop(0)
-        except IndexError:
-            gr.Error("Input text processing failed, unable to respond in this round.")
-            return None
+        # Drop an old complete turn, never the current user/assistant pair.
+        if len(conversation.messages) <= 2:
+            break
+        del conversation.messages[:2]
 
     gr.Error("Prompt could not be generated within max_length limit.")
     return None
@@ -355,7 +357,7 @@ def predict(
         except Exception as e:
             print(f"Error loading image: {e}")
 
-    conversation = generate_prompt_with_history(
+    prepared = generate_prompt_with_history(
         text,
         pil_images,
         history,
@@ -363,7 +365,12 @@ def predict(
         tokenizer,
         max_length=max_context_length_tokens,
     )
-    all_conv, last_image = convert_conversation_to_prompts(conversation)
+    if prepared is None:
+        yield chatbot, history, "Unable to prepare context within the configured limit."
+        return
+
+    model_conversation, conversation = prepared
+    all_conv, last_image = convert_conversation_to_prompts(model_conversation)
 
     stop_words = conversation.stop_str
     gradio_chatbot_output = to_gradio_chatbot(conversation)
