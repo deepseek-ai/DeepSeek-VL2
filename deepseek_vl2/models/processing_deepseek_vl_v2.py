@@ -408,6 +408,9 @@ class DeepseekVLV2Processor(ProcessorMixin):
                 prompt is None or conversations is None
         ), "prompt and conversations cannot be used at the same time."
 
+        if images is None:
+            images = []
+
         if prompt is None:
             # apply sft format
             sft_format = self.format_messages(
