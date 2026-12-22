@@ -18,10 +18,13 @@
 # CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 import json
-from typing import Dict, List
+from contextlib import nullcontext
+from os import PathLike
+from typing import Any, Dict, List, Union
 
 import PIL.Image
 import torch
+from PIL import ImageOps
 from transformers import AutoModelForCausalLM
 
 
@@ -41,11 +44,18 @@ def load_pretrained_model(model_path: str):
     return tokenizer, vl_chat_processor, vl_gpt
 
 
-def load_pil_images(conversations: List[Dict[str, str]]) -> List[PIL.Image.Image]:
+def load_pil_image(source: Union[str, PathLike, PIL.Image.Image]) -> PIL.Image.Image:
+    """Load an independent RGB image without closing a caller-owned PIL image."""
+    opened = nullcontext(source) if isinstance(source, PIL.Image.Image) else PIL.Image.open(source)
+    with opened as image:
+        return ImageOps.exif_transpose(image).convert("RGB")
+
+
+def load_pil_images(conversations: List[Dict[str, Any]]) -> List[PIL.Image.Image]:
     """
 
     Args:
-        conversations (List[Dict[str, str]]): the conversations with a list of messages. An example is :
+        conversations: Messages whose images can be paths or PIL images. For example:
             [
                 {
                     "role": "User",
@@ -66,10 +76,8 @@ def load_pil_images(conversations: List[Dict[str, str]]) -> List[PIL.Image.Image
         if "images" not in message:
             continue
 
-        for image_path in message["images"]:
-            pil_img = PIL.Image.open(image_path)
-            pil_img = pil_img.convert("RGB")
-            pil_images.append(pil_img)
+        for source in message["images"]:
+            pil_images.append(load_pil_image(source))
 
     return pil_images
 

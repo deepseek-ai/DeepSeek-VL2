@@ -19,6 +19,7 @@
 
 # -*- coding:utf-8 -*-
 from argparse import ArgumentParser
+from os import PathLike
 
 import io
 import sys
@@ -58,6 +59,7 @@ from deepseek_vl2.serve.inference import (
     load_model,
 )
 from deepseek_vl2.models.conversation import SeparatorStyle
+from deepseek_vl2.utils.io import load_pil_image
 
 logger = configure_logger()
 
@@ -346,12 +348,9 @@ def predict(
     pil_images = []
     for img_or_file in images:
         try:
-            # load as pil image
-            if isinstance(images, Image.Image):
-                pil_images.append(img_or_file)
-            else:
-                image = Image.open(img_or_file.name).convert("RGB")
-                pil_images.append(image)
+            if not isinstance(img_or_file, (Image.Image, str, PathLike)):
+                img_or_file = img_or_file.name
+            pil_images.append(load_pil_image(img_or_file))
         except Exception as e:
             print(f"Error loading image: {e}")
 
