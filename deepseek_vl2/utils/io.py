@@ -18,11 +18,13 @@
 # CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 import json
+from contextlib import nullcontext
 from os import PathLike
 from typing import Any, Dict, List, Union
 
 import PIL.Image
 import torch
+from PIL import ImageOps
 from transformers import AutoModelForCausalLM
 
 
@@ -44,10 +46,9 @@ def load_pretrained_model(model_path: str):
 
 def load_pil_image(source: Union[str, PathLike, PIL.Image.Image]) -> PIL.Image.Image:
     """Load an independent RGB image without closing a caller-owned PIL image."""
-    if isinstance(source, PIL.Image.Image):
-        return source.convert("RGB")
-    with PIL.Image.open(source) as image:
-        return image.convert("RGB")
+    opened = nullcontext(source) if isinstance(source, PIL.Image.Image) else PIL.Image.open(source)
+    with opened as image:
+        return ImageOps.exif_transpose(image).convert("RGB")
 
 
 def load_pil_images(conversations: List[Dict[str, Any]]) -> List[PIL.Image.Image]:

@@ -23,3 +23,22 @@ class TestInputImages(TestCase):
         self.assertEqual(images[0].getpixel((0, 0)), (42, 42, 42))
         self.assertEqual(images[1].getpixel((0, 0)), (0, 0, 255))
         self.assertEqual(original.getpixel((0, 0)), 42)
+
+    def test_exif_rotation_is_applied_once_for_files_and_memory(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, "phone.jpg")
+            photo = Image.new("RGB", (32, 16), "white")
+            photo.paste("black", (0, 0, 16, 16))
+            exif = photo.getexif()
+            exif[274] = 6
+            photo.save(path, exif=exif)
+            with Image.open(path) as source:
+                images = load_pil_images([{"role": "User", "images": [source, path]}])
+                self.assertEqual(source.size, (32, 16))
+                self.assertEqual(source.getexif()[274], 6)
+
+        for image in images:
+            self.assertEqual(image.size, (16, 32))
+            self.assertNotIn(274, image.getexif())
+            self.assertLess(max(image.getpixel((8, 6))), 10)
+            self.assertGreater(min(image.getpixel((8, 26))), 245)
