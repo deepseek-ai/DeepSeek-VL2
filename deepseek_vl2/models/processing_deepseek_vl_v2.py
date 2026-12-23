@@ -630,7 +630,9 @@ class DeepseekVLV2Processor(ProcessorMixin):
             batched_labels = self.tokenizer.pad({"input_ids": batched_labels})["input_ids"]
             batched_labels[batched_labels == self.pad_id] = self.ignore_id  # labels正常不会出现pad_id，无需额外保护
             batched_images_seq_mask = self.tokenizer.pad({"input_ids": batched_images_seq_mask})["input_ids"]
-            batched_images_seq_mask[batched_images_seq_mask == self.pad_id] = False
+            # Padding can promote a boolean mask to integers. A pad ID of 1
+            # is indistinguishable from True without the attention mask.
+            batched_images_seq_mask = batched_images_seq_mask.bool() & batched_attention_mask
         else:
             batched_input_ids = pad_sequence(batched_input_ids, batch_first=True, padding_value=self.pad_id)
             batched_labels = pad_sequence(batched_labels, batch_first=True, padding_value=self.ignore_id)
