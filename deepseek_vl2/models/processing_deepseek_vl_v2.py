@@ -628,14 +628,18 @@ class DeepseekVLV2Processor(ProcessorMixin):
             batched_input_ids, batched_attention_mask = padded_input_ids["input_ids"], padded_input_ids[
                 "attention_mask"].bool()
             batched_labels = self.tokenizer.pad({"input_ids": batched_labels})["input_ids"]
-            batched_labels[batched_labels == self.pad_id] = self.ignore_id  # labels正常不会出现pad_id，无需额外保护
+            # Padding may share an ID with a real token such as EOS.
+            batched_labels[~batched_attention_mask] = self.ignore_id
             batched_images_seq_mask = self.tokenizer.pad({"input_ids": batched_images_seq_mask})["input_ids"]
-            batched_images_seq_mask[batched_images_seq_mask == self.pad_id] = False
+            # Padding can promote a boolean mask to integers. A pad ID of 1
+            # is indistinguishable from True without the attention mask.
+            batched_images_seq_mask = batched_images_seq_mask.bool() & batched_attention_mask
         else:
             batched_input_ids = pad_sequence(batched_input_ids, batch_first=True, padding_value=self.pad_id)
             batched_labels = pad_sequence(batched_labels, batch_first=True, padding_value=self.ignore_id)
             batched_images_seq_mask = pad_sequence(batched_images_seq_mask, batch_first=True, padding_value=0)
-            batched_attention_mask = batched_input_ids != self.pad_id
+            positions = torch.arange(batched_input_ids.size(1), device=batched_input_ids.device)
+            batched_attention_mask = positions < batched_input_ids.new_tensor(seq_lens).unsqueeze(1)
 
         """padding images to max_patch_num"""
         max_n_patches = max(sample["images"].shape[0] for sample in sample_list)
