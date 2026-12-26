@@ -72,7 +72,7 @@ def convert_conversation_to_prompts(conversation: Conversation):
 class StoppingCriteriaSub(StoppingCriteria):
     def __init__(self, stops=[], encounters=1):
         super().__init__()
-        self.stops = [stop.to("cuda") for stop in stops]
+        self.stops = [stop for stop in stops if stop.numel()]
 
     def __call__(
         self, input_ids: torch.LongTensor, scores: torch.FloatTensor, **kwargs
@@ -142,7 +142,8 @@ def generate(
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True)
 
     stop_words_ids = [
-        torch.tensor(tokenizer.encode(stop_word)) for stop_word in stop_words
+        prepare_inputs.input_ids.new_tensor(tokenizer.encode(stop_word, add_special_tokens=False))
+        for stop_word in stop_words
     ]
     stopping_criteria = StoppingCriteriaList(
         [StoppingCriteriaSub(stops=stop_words_ids)]
