@@ -2,6 +2,7 @@
 From https://github.com/lm-sys/FastChat/blob/main/fastchat/conversation.py
 """
 
+import copy
 import dataclasses
 from enum import IntEnum, auto
 from typing import Any, Dict, List
@@ -151,14 +152,14 @@ class Conversation:
             name=self.name,
             system_template=self.system_template,
             system_message=self.system_message,
-            roles=self.roles,
+            roles=copy.copy(self.roles),
             messages=[[x, y] for x, y in self.messages],
             offset=self.offset,
             sep_style=self.sep_style,
             sep=self.sep,
             sep2=self.sep2,
-            stop_str=self.stop_str,
-            stop_token_ids=self.stop_token_ids,
+            stop_str=copy.copy(self.stop_str),
+            stop_token_ids=copy.copy(self.stop_token_ids),
         )
 
     def dict(self):
