@@ -315,6 +315,11 @@ class DeepseekVLV2Processor(ProcessorMixin):
             else:
                 assert False, f"Unknown role: {message['role']}"
 
+        if pil_images is not None and image_index != len(pil_images):
+            raise ValueError(
+                f"Conversation contains {image_index} image placeholders but received {len(pil_images)} images."
+            )
+
         assert len(tokenized_data) == len(
             images_seq_mask), f"format_messages_v2: tokenized_str's length {len(tokenized_str)} is not equal to imags_seq_mask's length {len(images_seq_mask)}"
         assert len(images_spatial_crop) == len(num_image_tokens), f"image number should be compatible"
